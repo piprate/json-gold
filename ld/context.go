@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -271,7 +272,6 @@ func (c *Context) parse(localContext interface{}, remoteContexts []string, parsi
 					return nil, NewJsonLdError(RecursiveContextInclusion, uri)
 				}
 			}
-			remoteContexts = append(remoteContexts, uri)
 
 			// 3.2.3: Dereference context
 			rd, err := c.options.DocumentLoader.LoadDocument(uri)
@@ -288,9 +288,10 @@ func (c *Context) parse(localContext interface{}, remoteContexts []string, parsi
 			}
 
 			// 3.2.4
-			remoteContextsCpy := make([]string, 0, len(remoteContexts))
-			copy(remoteContextsCpy, remoteContexts)
-			resultRef, err := result.parse(context, remoteContextsCpy, true, true, false, overrideProtected)
+			// Pass down the chain of enclosing remote contexts only. Sibling contexts must not be included,
+			// because the same context may legitimately be used more than once.
+			enclosingContexts := append(slices.Clone(remoteContexts), uri)
+			resultRef, err := result.parse(context, enclosingContexts, true, true, false, overrideProtected)
 			if err != nil {
 				return nil, err
 			}
